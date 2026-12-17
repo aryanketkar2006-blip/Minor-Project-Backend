@@ -1,14 +1,26 @@
-
 package com.govassist.backend.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+/**
+ * One cited source record returned by the RAG service ({@code /v1/chat} and
+ * {@code /v1/search}) and passed through to the frontend unchanged.
+ *
+ * <p>{@link #id} is the citation number used in the answer text (e.g. "[1]");
+ * it is only meaningful within a single response and must be preserved as-is.
+ * Unknown properties are ignored so additive RAG changes cannot break us.
+ */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class RagSource {
 
     private Integer id;
 
     @JsonProperty("scheme_name")
     private String schemeName;
+
+    /** State this source belongs to (as returned by RAG); may be null. */
+    private String state;
 
     private String title;
 
@@ -38,6 +50,14 @@ public class RagSource {
 
     public void setSchemeName(String schemeName) {
         this.schemeName = schemeName;
+    }
+
+    public String getState() {
+        return state;
+    }
+
+    public void setState(String state) {
+        this.state = state;
     }
 
     public String getTitle() {

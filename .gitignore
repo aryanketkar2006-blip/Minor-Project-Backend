@@ -31,3 +31,10 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Secrets and local environment (never commit these) ###
+.env
+.env.*
+!.env.example
+*.pem
+*.key

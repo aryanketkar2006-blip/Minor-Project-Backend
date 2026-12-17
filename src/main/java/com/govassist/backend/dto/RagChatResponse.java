@@ -1,8 +1,11 @@
-
 package com.govassist.backend.dto;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.util.List;
 
+/** Response of the RAG service's {@code /v1/chat}. Unknown properties are ignored. */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class RagChatResponse {
 
     private String answer;

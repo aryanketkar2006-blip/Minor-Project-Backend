@@ -1,4 +1,3 @@
-
 package com.govassist.backend.entity;
 
 import jakarta.persistence.*;
@@ -19,6 +18,14 @@ public class Conversation {
 
     @Column(length = 200)
     private String title;
+
+    /**
+     * Single-line preview of the most recent message. Denormalised on purpose so
+     * the conversation list is one query instead of one per conversation.
+     * Nullable: added after the table already existed.
+     */
+    @Column(name = "last_message", length = 255)
+    private String lastMessage;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
@@ -41,6 +48,11 @@ public class Conversation {
         updatedAt = LocalDateTime.now();
     }
 
+    /** Marks the conversation as just updated, even if no other field changed. */
+    public void touch() {
+        this.updatedAt = LocalDateTime.now();
+    }
+
     public UUID getId() {
         return id;
     }
@@ -59,6 +71,14 @@ public class Conversation {
 
     public void setTitle(String title) {
         this.title = title;
+    }
+
+    public String getLastMessage() {
+        return lastMessage;
+    }
+
+    public void setLastMessage(String lastMessage) {
+        this.lastMessage = lastMessage;
     }
 
     public LocalDateTime getCreatedAt() {
