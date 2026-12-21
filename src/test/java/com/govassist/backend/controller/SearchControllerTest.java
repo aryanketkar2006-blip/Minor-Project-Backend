@@ -120,7 +120,7 @@ class SearchControllerTest extends AbstractApiTest {
     }
 
     @ParameterizedTest(name = "state \"{0}\" is rejected")
-    @ValueSource(strings = {"Delhi", "gujarat", "All", "Goa"})
+    @ValueSource(strings = {"Punjab", "gujarat", "All", "Goa"})
     void invalidStateIsRejected(String state) throws Exception {
         postAs(UUID.randomUUID(), "/api/search", """
                 {"query": "farmer support", "state": "%s"}

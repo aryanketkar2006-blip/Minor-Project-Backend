@@ -44,7 +44,7 @@ public class RagChatRequest {
 
     /**
      * Optional. Must be exactly one of: Madhya Pradesh, Gujarat, Maharashtra,
-     * Uttar Pradesh, Rajasthan, Chhattisgarh (case-sensitive). When omitted,
+     * Uttar Pradesh, Rajasthan, Chhattisgarh, Delhi, Haryana, Jharkhand, Uttarakhand (case-sensitive). When omitted,
      * the RAG service answers across all states.
      */
     @Pattern(regexp = SupportedStates.REGEX, message = SupportedStates.MESSAGE)
@@ -67,7 +67,6 @@ public class RagChatRequest {
 
     public RagChatRequest() {
     }
-
     public RagChatRequest(
             String question,
             List<RagChatHistoryMessage> history,

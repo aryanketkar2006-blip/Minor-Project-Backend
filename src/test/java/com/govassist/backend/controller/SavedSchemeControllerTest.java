@@ -129,7 +129,7 @@ class SavedSchemeControllerTest extends AbstractApiTest {
 
     @Test
     void invalidStateIsRejectedWithAClearMessage() throws Exception {
-        postAs(UUID.randomUUID(), "/api/saved-schemes", "{\"schemeName\": \"X\", \"state\": \"Delhi\"}")
+        postAs(UUID.randomUUID(), "/api/saved-schemes", "{\"schemeName\": \"X\", \"state\": \"Punjab\"}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(containsString("state must be exactly one of")));
     }

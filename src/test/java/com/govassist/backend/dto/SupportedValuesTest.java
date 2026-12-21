@@ -12,9 +12,9 @@ class SupportedValuesTest {
 
     @Test
     void stateRegexAndListAgree() {
-        assertThat(new HashSet<>(Arrays.asList(SupportedStates.REGEX.split("\\|"))))
+        assertThat(new HashSet<>(Arrays.asList(SupportedStates.REGEX.substring(2, SupportedStates.REGEX.length() - 2).split("\\|"))))
                 .isEqualTo(new HashSet<>(SupportedStates.NAMES));
-        assertThat(SupportedStates.NAMES).hasSize(6);
+        assertThat(SupportedStates.NAMES).hasSize(10); assertThat(SupportedStates.REGEX).startsWith("^(").endsWith(")$");
         SupportedStates.NAMES.forEach(name -> assertThat(name).matches(SupportedStates.REGEX));
     }
 

@@ -32,13 +32,13 @@ class RequestValidationTest {
     // ---------------------------------------------------------------- chat
 
     @ParameterizedTest
-    @ValueSource(strings = {"Madhya Pradesh", "Gujarat", "Maharashtra", "Uttar Pradesh", "Rajasthan", "Chhattisgarh"})
+    @ValueSource(strings = {"Madhya Pradesh", "Gujarat", "Maharashtra", "Uttar Pradesh", "Rajasthan", "Chhattisgarh", "Delhi", "Haryana", "Jharkhand", "Uttarakhand"})
     void chatAcceptsEverySupportedState(String state) {
         assertThat(invalidProperties(new RagChatRequest("valid question", null, null, state, null))).isEmpty();
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Delhi", "madhya pradesh", "GUJARAT", "All", "", " Gujarat", "Gujarat "})
+    @ValueSource(strings = {"Punjab", "madhya pradesh", "GUJARAT", "All", "", " Gujarat", "Gujarat "})
     void chatRejectsAnythingElseAsState(String state) {
         assertThat(invalidProperties(new RagChatRequest("valid question", null, null, state, null)))
                 .containsExactly("state");
@@ -86,7 +86,7 @@ class RequestValidationTest {
         assertThat(invalidProperties(new RagSearchRequest("farmer support", "Gujarat", null, 5))).isEmpty();
         assertThat(invalidProperties(new RagSearchRequest("farmer support", null, null, null))).isEmpty();
 
-        assertThat(invalidProperties(new RagSearchRequest("farmer support", "Delhi", null, 5))).containsExactly("state");
+        assertThat(invalidProperties(new RagSearchRequest("farmer support", "Punjab", null, 5))).containsExactly("state");
         assertThat(invalidProperties(new RagSearchRequest("farmer support", null, null, 0))).containsExactly("topK");
         assertThat(invalidProperties(new RagSearchRequest("farmer support", null, null, 21))).containsExactly("topK");
         assertThat(invalidProperties(new RagSearchRequest("  ", null, null, 5))).contains("query");
@@ -113,7 +113,7 @@ class RequestValidationTest {
 
         SaveSchemeRequest badState = new SaveSchemeRequest();
         badState.setSchemeName("X");
-        badState.setState("Delhi");
+        badState.setState("Punjab");
         assertThat(invalidProperties(badState)).containsExactly("state");
     }
 

@@ -106,7 +106,7 @@ class RagServiceTest {
 
     @Test
     void searchRejectsInvalidInputBeforeCallingRag() {
-        assertThatThrownBy(() -> service.search("farmer", "Delhi", null, 5))
+        assertThatThrownBy(() -> service.search("farmer", "Punjab", null, 5))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("state must be exactly one of");
         assertThatThrownBy(() -> service.search("farmer", "gujarat", null, 5))
@@ -159,7 +159,7 @@ class RagServiceTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> service.chat(new RagChatRequest("   ", null, null, null, null)))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service.chat(new RagChatRequest("valid question", null, null, "Delhi", null)))
+        assertThatThrownBy(() -> service.chat(new RagChatRequest("valid question", null, null, "Punjab", null)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("state must be exactly one of");
         assertThatThrownBy(() -> service.chat(new RagChatRequest("valid question", null, null, null, "HI")))

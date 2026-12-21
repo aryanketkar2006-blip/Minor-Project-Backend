@@ -242,7 +242,7 @@ class ChatControllerTest extends AbstractApiTest {
     // --------------------------------------------------------------- validation
 
     @ParameterizedTest(name = "state \"{0}\" is rejected")
-    @ValueSource(strings = {"Delhi", "madhya pradesh", "MADHYA PRADESH", "All", "Madhya Pradesh ", "Goa"})
+    @ValueSource(strings = {"Punjab", "madhya pradesh", "MADHYA PRADESH", "All", "Madhya Pradesh ", "Goa"})
     void invalidStateIsRejectedWith400_andRagIsNotCalled(String state) throws Exception {
         postAs(UUID.randomUUID(), "/api/chat", """
                 {"question": "What is Ladli Behna Yojana?", "state": "%s"}
@@ -256,7 +256,7 @@ class ChatControllerTest extends AbstractApiTest {
     }
 
     @ParameterizedTest(name = "state \"{0}\" is accepted")
-    @ValueSource(strings = {"Madhya Pradesh", "Gujarat", "Maharashtra", "Uttar Pradesh", "Rajasthan", "Chhattisgarh"})
+    @ValueSource(strings = {"Madhya Pradesh", "Gujarat", "Maharashtra", "Uttar Pradesh", "Rajasthan", "Chhattisgarh", "Delhi", "Haryana", "Jharkhand", "Uttarakhand"})
     void allSixStatesAreAcceptedAndForwarded(String state) throws Exception {
         when(ragClient.chat(any())).thenReturn(ragReply("ok", true));
 
