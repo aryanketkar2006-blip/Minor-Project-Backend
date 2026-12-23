@@ -1,9 +1,14 @@
 
+FROM maven:3.9.11-eclipse-temurin-25 AS build
+
+WORKDIR /app
+COPY . .
+RUN mvn -B clean package -DskipTests
+
 FROM eclipse-temurin:25-jre
 
 WORKDIR /app
-
-COPY target/gov-assist-backend-0.0.1-SNAPSHOT.jar app.jar
+COPY --from=build /app/target/gov-assist-backend-0.0.1-SNAPSHOT.jar app.jar
 
 EXPOSE 8080
 
