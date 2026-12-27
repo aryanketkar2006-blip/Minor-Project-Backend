@@ -1,9 +1,11 @@
+
 package com.govassist.backend.client;
 
 import com.govassist.backend.dto.RagChatRequest;
 import com.govassist.backend.dto.RagChatResponse;
 import com.govassist.backend.dto.RagSearchRequest;
 import com.govassist.backend.dto.RagSearchResponse;
+import com.govassist.backend.dto.RagSource;
 import com.govassist.backend.exception.RagServiceBadGatewayException;
 import com.govassist.backend.exception.RagServiceNotConfiguredException;
 import com.govassist.backend.exception.RagServiceUnavailableException;
@@ -12,6 +14,7 @@ import com.govassist.backend.util.TextUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
@@ -19,15 +22,12 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * Server-to-server client for the RAG service. The API key is sent as
- * {@code X-API-Key} and never leaves this class; browsers never see it.
- *
- * <p>Every upstream failure is translated into one of three exceptions that
- * {@code GlobalExceptionHandler} maps to HTTP 503 / 502, so callers never deal
- * with raw HTTP client exceptions.
+ * Server-to-server client for the RAG service.
+ * The API key is sent as X-API-Key and never leaves this class.
  */
 @Component
 public class RagClient {
@@ -51,7 +51,9 @@ public class RagClient {
         this.apiKey = apiKey;
     }
 
-    /** Calls {@code POST /v1/chat}. */
+    /**
+     * Calls POST /v1/chat.
+     */
     public RagChatResponse chat(RagChatRequest request) {
 
         requireApiKey();
@@ -73,24 +75,31 @@ public class RagClient {
         return response;
     }
 
-    /** Calls {@code POST /v1/search}: matching source records, no generated answer. */
+    /**
+     * Calls POST /v1/search.
+     * RAG returns a bare JSON array of source records,
+     * which is wrapped in RagSearchResponse for the backend.
+     */
     public RagSearchResponse search(RagSearchRequest request) {
 
         requireApiKey();
 
-        RagSearchResponse response = execute("search", () -> restClient.post()
+        List<RagSource> sources = execute("search", () -> restClient.post()
                 .uri("/v1/search")
                 .header(API_KEY_HEADER, apiKey)
                 .body(request)
                 .retrieve()
-                .body(RagSearchResponse.class));
+                .body(new ParameterizedTypeReference<List<RagSource>>() {}));
 
-        if (response == null) {
+        if (sources == null) {
             throw new RagServiceBadGatewayException(
                     "RAG service returned an invalid response.",
                     null
             );
         }
+
+        RagSearchResponse response = new RagSearchResponse();
+        response.setSources(sources);
 
         return response;
     }
@@ -104,9 +113,10 @@ public class RagClient {
     }
 
     /**
-     * Runs one upstream call and translates every failure mode:
-     * network error/timeout -> 503, HTTP 503/429 -> 503, any other HTTP error or
-     * unreadable body -> 502.
+     * Executes an upstream call and translates failures:
+     * network errors -> 503
+     * HTTP 503/429 -> 503
+     * other HTTP errors or unreadable responses -> 502
      */
     private <T> T execute(String operation, Supplier<T> call) {
 
@@ -129,9 +139,11 @@ public class RagClient {
             int status = ex.getStatusCode().value();
 
             log.warn("RAG {} call failed with HTTP {}", operation, status);
-            // The upstream body can echo the user's input, so it is logged at DEBUG only.
+
             log.debug("RAG {} error body: {}", operation,
-                    TextUtils.truncate(ex.getResponseBodyAsString(StandardCharsets.UTF_8), 500));
+                    TextUtils.truncate(
+                            ex.getResponseBodyAsString(StandardCharsets.UTF_8), 500
+                    ));
 
             if (status == 503 || status == 429) {
 

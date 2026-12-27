@@ -1,3 +1,4 @@
+
 package com.govassist.backend.client;
 
 import com.govassist.backend.dto.RagChatHistoryMessage;
@@ -80,6 +81,7 @@ class RagClientTest {
                 "Ladli Behna Yojana",
                 "Madhya Pradesh",
                 "en");
+
         // Inbound-only field: must never reach the RAG service.
         request.setConversationId(UUID.randomUUID());
 
@@ -106,6 +108,7 @@ class RagClientTest {
         assertThat(response.getSources().get(0).getState()).isEqualTo("Madhya Pradesh");
         assertThat(response.getSources().get(0).getPage()).isEqualTo(3);
         assertThat(response.getSources().get(0).getVerifiedOn()).isEqualTo("2026-12-01");
+
         server.verify();
     }
 
@@ -161,17 +164,28 @@ class RagClientTest {
                 .andExpect(jsonPath("$.top_k").value(3))
                 .andExpect(jsonPath("$.scheme_name").doesNotExist())
                 .andRespond(withSuccess("""
-                        {"sources": [{"id": 1, "scheme_name": "Kisan Suryodaya", "state": "Gujarat",
-                                      "title": "T", "url": "https://example.gov.in/k", "page": 1,
-                                      "verified_on": "2026-12-01", "snippet": "s"}],
-                         "unknown": true}
+                        [
+                          {
+                            "id": 1,
+                            "scheme_name": "Kisan Suryodaya",
+                            "state": "Gujarat",
+                            "title": "T",
+                            "url": "https://example.gov.in/k",
+                            "page": 1,
+                            "verified_on": "2026-12-01",
+                            "snippet": "s",
+                            "another_new_field": "x"
+                          }
+                        ]
                         """, MediaType.APPLICATION_JSON));
 
-        RagSearchResponse response = client.search(new RagSearchRequest("farmer support", "Gujarat", null, 3));
+        RagSearchResponse response = client.search(
+                new RagSearchRequest("farmer support", "Gujarat", null, 3));
 
         assertThat(response.getSources()).hasSize(1);
         assertThat(response.getSources().get(0).getSchemeName()).isEqualTo("Kisan Suryodaya");
         assertThat(response.getSources().get(0).getState()).isEqualTo("Gujarat");
+
         server.verify();
     }
 
@@ -180,17 +194,21 @@ class RagClientTest {
         server.expect(requestTo(BASE + "/v1/search"))
                 .andExpect(jsonPath("$.scheme_name").value("PM Awas"))
                 .andExpect(jsonPath("$.state").doesNotExist())
-                .andRespond(withSuccess("{\"sources\": []}", MediaType.APPLICATION_JSON));
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
 
-        assertThat(client.search(new RagSearchRequest("housing", null, "PM Awas", 5)).getSources()).isEmpty();
+        assertThat(client.search(
+                new RagSearchRequest("housing", null, "PM Awas", 5)).getSources()).isEmpty();
+
         server.verify();
     }
 
     @Test
     void searchWithEmptyBodyIsABadGateway() {
-        server.expect(requestTo(BASE + "/v1/search")).andRespond(withSuccess());
+        server.expect(requestTo(BASE + "/v1/search"))
+                .andRespond(withSuccess());
 
-        assertThatThrownBy(() -> client.search(new RagSearchRequest("housing", null, null, 5)))
+        assertThatThrownBy(() ->
+                client.search(new RagSearchRequest("housing", null, null, 5)))
                 .isInstanceOf(RagServiceBadGatewayException.class);
     }
 
@@ -212,24 +230,32 @@ class RagClientTest {
 
     @ParameterizedTest(name = "chat: upstream HTTP {0} -> {1}")
     @MethodSource("httpErrors")
-    void chatTranslatesUpstreamHttpErrors(int status, Class<? extends RuntimeException> expected) {
+    void chatTranslatesUpstreamHttpErrors(
+            int status,
+            Class<? extends RuntimeException> expected) {
+
         server.expect(requestTo(BASE + "/v1/chat"))
                 .andRespond(withStatus(HttpStatusCode.valueOf(status))
                         .contentType(MediaType.APPLICATION_JSON)
                         .body("{\"detail\": \"upstream said no\"}"));
 
-        assertThatThrownBy(() -> client.chat(chatRequest())).isInstanceOf(expected);
+        assertThatThrownBy(() -> client.chat(chatRequest()))
+                .isInstanceOf(expected);
     }
 
     @ParameterizedTest(name = "search: upstream HTTP {0} -> {1}")
     @MethodSource("httpErrors")
-    void searchTranslatesUpstreamHttpErrors(int status, Class<? extends RuntimeException> expected) {
+    void searchTranslatesUpstreamHttpErrors(
+            int status,
+            Class<? extends RuntimeException> expected) {
+
         server.expect(requestTo(BASE + "/v1/search"))
                 .andRespond(withStatus(HttpStatusCode.valueOf(status))
                         .contentType(MediaType.APPLICATION_JSON)
                         .body("{\"detail\": \"upstream said no\"}"));
 
-        assertThatThrownBy(() -> client.search(new RagSearchRequest("housing", null, null, 5)))
+        assertThatThrownBy(() ->
+                client.search(new RagSearchRequest("housing", null, null, 5)))
                 .isInstanceOf(expected);
     }
 
@@ -246,17 +272,23 @@ class RagClientTest {
     void unreadableOrIncompleteResponsesAreBadGateways() {
         server.expect(requestTo(BASE + "/v1/chat"))
                 .andRespond(withSuccess("this is not json", MediaType.APPLICATION_JSON));
+
         assertThatThrownBy(() -> client.chat(chatRequest()))
                 .isInstanceOf(RagServiceBadGatewayException.class);
 
         server.reset();
+
         server.expect(requestTo(BASE + "/v1/chat"))
                 .andRespond(withSuccess("{\"grounded\": true}", MediaType.APPLICATION_JSON));
+
         assertThatThrownBy(() -> client.chat(chatRequest()))
                 .isInstanceOf(RagServiceBadGatewayException.class);
 
         server.reset();
-        server.expect(requestTo(BASE + "/v1/chat")).andRespond(withSuccess());
+
+        server.expect(requestTo(BASE + "/v1/chat"))
+                .andRespond(withSuccess());
+
         assertThatThrownBy(() -> client.chat(chatRequest()))
                 .isInstanceOf(RagServiceBadGatewayException.class);
     }
@@ -282,7 +314,9 @@ class RagClientTest {
 
         assertThatThrownBy(() -> unconfigured.chat(chatRequest()))
                 .isInstanceOf(RagServiceNotConfiguredException.class);
-        assertThatThrownBy(() -> unconfigured.search(new RagSearchRequest("housing", null, null, 5)))
+
+        assertThatThrownBy(() ->
+                unconfigured.search(new RagSearchRequest("housing", null, null, 5)))
                 .isInstanceOf(RagServiceNotConfiguredException.class);
 
         strict.verify(); // no request was expected, so none may have been made
