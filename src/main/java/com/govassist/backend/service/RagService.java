@@ -13,8 +13,10 @@ import com.govassist.backend.dto.SupportedStates;
 import com.govassist.backend.util.TextUtils;
 
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Validates requests and delegates to {@link RagClient}.
@@ -152,6 +154,18 @@ public class RagService {
      */
     public RagFiltersResponse getFilters() {
         return ragClient.getFilters();
+    }
+
+    public JsonNode getSchemes(Map<String, String> params) {
+        return ragClient.getSchemes(params);
+    }
+
+    public JsonNode getScheme(String id) {
+        return ragClient.getScheme(id);
+    }
+
+    public JsonNode recommend(Map<String, Object> profile) {
+        return ragClient.recommend(profile);
     }
 
     private static void requireValidState(String state) {

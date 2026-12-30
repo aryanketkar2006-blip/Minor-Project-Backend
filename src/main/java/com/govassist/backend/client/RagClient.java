@@ -21,9 +21,12 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
+import tools.jackson.databind.JsonNode;
 
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 /**
@@ -37,6 +40,10 @@ public class RagClient {
             LoggerFactory.getLogger(RagClient.class);
 
     private static final String API_KEY_HEADER = "X-API-Key";
+
+    private static final List<String> SCHEME_FILTERS = List.of(
+            "state", "q", "govt_type", "category", "employment", "gender", "max_income"
+    );
 
     private final RestClient restClient;
     private final String apiKey;
@@ -135,6 +142,82 @@ public class RagClient {
         return response;
     }
 
+    /**
+     * Calls GET /v1/schemes. Only the supported, non-blank filters are forwarded.
+     */
+    public JsonNode getSchemes(Map<String, String> params) {
+
+        requireApiKey();
+
+        Map<String, String> filters = new LinkedHashMap<>();
+
+        for (String name : SCHEME_FILTERS) {
+            String value = params.get(name);
+            if (value != null && !value.isBlank()) {
+                filters.put(name, value);
+            }
+        }
+
+        return requireBody(execute("schemes", () ->
+                restClient.get()
+                        .uri(builder -> {
+                            builder.path("/v1/schemes");
+                            // Values are URI variables so that &, + and = get encoded.
+                            filters.keySet().forEach(name ->
+                                    builder.queryParam(name, "{" + name + "}"));
+                            return builder.build(filters);
+                        })
+                        .header(API_KEY_HEADER, apiKey)
+                        .retrieve()
+                        .body(JsonNode.class)
+        ));
+    }
+
+    /**
+     * Calls GET /v1/schemes/{id}.
+     */
+    public JsonNode getScheme(String id) {
+
+        requireApiKey();
+
+        return requireBody(execute("scheme detail", () ->
+                restClient.get()
+                        .uri("/v1/schemes/{id}", id)
+                        .header(API_KEY_HEADER, apiKey)
+                        .retrieve()
+                        .body(JsonNode.class)
+        ));
+    }
+
+    /**
+     * Calls POST /v1/recommend with the profile exactly as received.
+     */
+    public JsonNode recommend(Map<String, Object> profile) {
+
+        requireApiKey();
+
+        return requireBody(execute("recommend", () ->
+                restClient.post()
+                        .uri("/v1/recommend")
+                        .header(API_KEY_HEADER, apiKey)
+                        .body(profile)
+                        .retrieve()
+                        .body(JsonNode.class)
+        ));
+    }
+
+    private static JsonNode requireBody(JsonNode response) {
+
+        if (response == null) {
+            throw new RagServiceBadGatewayException(
+                    "RAG service returned an invalid response.",
+                    null
+            );
+        }
+
+        return response;
+    }
+
     private void requireApiKey() {
         if (apiKey == null || apiKey.isBlank()) {
             throw new RagServiceNotConfiguredException(
@@ -174,14 +257,17 @@ public class RagClient {
 
             log.warn("RAG {} call failed with HTTP {}", operation, status);
 
-            log.debug(
-                    "RAG {} error body: {}",
-                    operation,
-                    TextUtils.truncate(
-                            ex.getResponseBodyAsString(StandardCharsets.UTF_8),
-                            500
-                    )
-            );
+            // A recommend error body can echo the user's profile, so it is never logged.
+            if (!"recommend".equals(operation)) {
+                log.debug(
+                        "RAG {} error body: {}",
+                        operation,
+                        TextUtils.truncate(
+                                ex.getResponseBodyAsString(StandardCharsets.UTF_8),
+                                500
+                        )
+                );
+            }
 
             if (status == 503 || status == 429) {
 

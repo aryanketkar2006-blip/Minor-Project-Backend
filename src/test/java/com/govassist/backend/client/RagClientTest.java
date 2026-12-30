@@ -23,7 +23,10 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import java.io.IOException;
+import java.net.URI;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -303,6 +306,117 @@ class RagClientTest {
                 .hasMessageNotContaining(KEY);
     }
 
+    // ------------------------------------------- filters, schemes, recommend
+
+    @Test
+    void filtersAreRequestedWithTheApiKey() {
+        server.expect(requestTo(BASE + "/v1/filters"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("X-API-Key", KEY))
+                .andRespond(withSuccess("{\"categories\": [\"Health\"]}", MediaType.APPLICATION_JSON));
+
+        assertThat(client.getFilters().getCategories()).containsExactly("Health");
+
+        server.verify();
+    }
+
+    @Test
+    void schemesForwardsAllSevenFiltersEncoded() {
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("state", "Madhya Pradesh");
+        params.put("q", "a&b=c+d");
+        params.put("govt_type", "State");
+        params.put("category", "Women & Child");
+        params.put("employment", "Self-employed");
+        params.put("gender", "Female");
+        params.put("max_income", "150000");
+        params.put("unsupported", "x");
+
+        server.expect(requestTo(URI.create(BASE + "/v1/schemes?state=Madhya%20Pradesh&q=a%26b%3Dc%2Bd"
+                        + "&govt_type=State&category=Women%20%26%20Child&employment=Self-employed"
+                        + "&gender=Female&max_income=150000")))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("X-API-Key", KEY))
+                .andRespond(withSuccess("{\"total\": 0, \"schemes\": [], \"new_field\": 1}",
+                        MediaType.APPLICATION_JSON));
+
+        assertThat(client.getSchemes(params).toString()).contains("\"total\":0", "\"new_field\":1");
+
+        server.verify();
+    }
+
+    @Test
+    void schemesOmitsBlankFilters() {
+        server.expect(requestTo(URI.create(BASE + "/v1/schemes")))
+                .andRespond(withSuccess("{\"total\": 0, \"schemes\": []}", MediaType.APPLICATION_JSON));
+
+        client.getSchemes(Map.of("state", "", "q", "   "));
+
+        server.verify();
+    }
+
+    @Test
+    void schemeDetailKeepsTheIdAndAllFields() {
+        server.expect(requestTo(BASE + "/v1/schemes/100"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("X-API-Key", KEY))
+                .andRespond(withSuccess(
+                        "{\"id\": 100, \"sections\": {\"later\": [\"x\"]}, \"full_text\": null}",
+                        MediaType.APPLICATION_JSON));
+
+        assertThat(client.getScheme("100").toString())
+                .contains("\"sections\":{\"later\":[\"x\"]}", "\"full_text\":null");
+
+        server.verify();
+    }
+
+    @Test
+    void recommendForwardsTheProfileWithItsJsonTypes() {
+        Map<String, Object> profile = new LinkedHashMap<>();
+        profile.put("state", "Madhya Pradesh");
+        profile.put("gender", "Female");
+        profile.put("age", 28);
+        profile.put("annual_income", 150000);
+        profile.put("category", "OBC");
+        profile.put("marital_status", "Married");
+        profile.put("disability", false);
+        profile.put("occupation", "Farmer");
+        profile.put("widow", false);
+
+        server.expect(requestTo(BASE + "/v1/recommend"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("X-API-Key", KEY))
+                .andExpect(jsonPath("$.state").value("Madhya Pradesh"))
+                .andExpect(jsonPath("$.gender").value("Female"))
+                .andExpect(jsonPath("$.age").value(28))
+                .andExpect(jsonPath("$.annual_income").value(150000))
+                .andExpect(jsonPath("$.category").value("OBC"))
+                .andExpect(jsonPath("$.marital_status").value("Married"))
+                .andExpect(jsonPath("$.disability").value(false))
+                .andExpect(jsonPath("$.occupation").value("Farmer"))
+                .andExpect(jsonPath("$.widow").value(false))
+                .andRespond(withSuccess("{\"matches\": [{\"match\": \"check\", \"why\": \"y\"}]}",
+                        MediaType.APPLICATION_JSON));
+
+        assertThat(client.recommend(profile).toString())
+                .contains("\"match\":\"check\"", "\"why\":\"y\"");
+
+        server.verify();
+    }
+
+    @ParameterizedTest(name = "scheme detail: upstream HTTP {0} -> {1}")
+    @MethodSource("httpErrors")
+    void schemeDetailTranslatesUpstreamHttpErrors(
+            int status,
+            Class<? extends RuntimeException> expected) {
+
+        server.expect(requestTo(BASE + "/v1/schemes/1"))
+                .andRespond(withStatus(HttpStatusCode.valueOf(status)));
+
+        assertThatThrownBy(() -> client.getScheme("1"))
+                .isInstanceOf(expected);
+    }
+
     // ------------------------------------------------------------ configuration
 
     @ParameterizedTest(name = "api key \"{0}\" -> not configured, no HTTP call")
@@ -317,6 +431,15 @@ class RagClientTest {
 
         assertThatThrownBy(() ->
                 unconfigured.search(new RagSearchRequest("housing", null, null, 5)))
+                .isInstanceOf(RagServiceNotConfiguredException.class);
+
+        assertThatThrownBy(() -> unconfigured.getSchemes(Map.of()))
+                .isInstanceOf(RagServiceNotConfiguredException.class);
+
+        assertThatThrownBy(() -> unconfigured.getScheme("1"))
+                .isInstanceOf(RagServiceNotConfiguredException.class);
+
+        assertThatThrownBy(() -> unconfigured.recommend(Map.of()))
                 .isInstanceOf(RagServiceNotConfiguredException.class);
 
         strict.verify(); // no request was expected, so none may have been made

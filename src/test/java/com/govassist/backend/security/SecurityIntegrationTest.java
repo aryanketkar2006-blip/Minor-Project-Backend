@@ -37,6 +37,10 @@ class SecurityIntegrationTest extends AbstractApiTest {
 
     static Stream<Arguments> protectedEndpoints() {
         return Stream.of(
+                Arguments.of("GET", "/api/filters"),
+                Arguments.of("GET", "/api/schemes"),
+                Arguments.of("GET", "/api/schemes/1"),
+                Arguments.of("POST", "/api/recommend"),
                 Arguments.of("GET", "/api/profile"),
                 Arguments.of("PUT", "/api/profile"),
                 Arguments.of("POST", "/api/chat"),

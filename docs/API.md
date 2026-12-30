@@ -13,6 +13,7 @@ never sees the RAG URL or the RAG API key.
   - [Chat](#chat)
   - [Conversations](#conversations)
   - [Scheme search](#scheme-search)
+  - [Scheme catalogue and recommendations](#scheme-catalogue-and-recommendations)
   - [Saved schemes](#saved-schemes)
 - [Frontend checklist](#frontend-checklist)
 - [Security model](#security-model)
@@ -70,6 +71,10 @@ Maharashtra
 Uttar Pradesh
 Rajasthan
 Chhattisgarh
+Delhi
+Haryana
+Jharkhand
+Uttarakhand
 ```
 
 To search or chat across all states, **omit** `state`. Do not send `"All"` or `""`; anything else is
@@ -185,7 +190,7 @@ Request:
 | Field | Required | Rules |
 |---|---|---|
 | `question` | yes | 2–1000 characters |
-| `state` | no | one of the [six states](#state-optional-everywhere); omit for all states |
+| `state` | no | one of the [ten states](#state-optional-everywhere); omit for all states |
 | `language` | no | `auto`, `en`, `hi`, `mr`, `gu`; omit for `auto` |
 | `scheme_name` | no | ≤ 200 characters. Restricts the answer to one scheme. |
 | `conversationId` | no | UUID of **your own** existing conversation to continue. Omit to start a new one. |
@@ -307,7 +312,7 @@ Finds matching scheme sources without generating an answer (calls the RAG servic
 | Field | Required | Rules |
 |---|---|---|
 | `query` | yes | 2–1000 characters |
-| `state` | no | one of the [six states](#state-optional-everywhere); omit for all states |
+| `state` | no | one of the [ten states](#state-optional-everywhere); omit for all states |
 | `scheme_name` | no | ≤ 200 characters |
 | `top_k` | no | 1–20, default 5 |
 
@@ -319,6 +324,45 @@ Response `200 OK` – **a bare JSON array** of [source objects](#the-source-obje
 
 If a `state` was requested, sources whose own `state` is a *different* state are removed, even if the
 RAG service did not filter them. Sources with no `state` of their own are kept.
+
+---
+
+### Scheme catalogue and recommendations
+
+All four need the Bearer token. Apart from `/api/filters`, the RAG JSON is returned unchanged,
+including fields not listed here. Take filter values from `/api/filters`. Allow at least 160 s and show a loading state.
+
+#### `GET /api/filters`
+
+`200 OK` → `{ "states": [{ "state": "…", "schemes": 10 }], "categories": [], "govt_types": [], "employments": [] }`
+
+#### `GET /api/schemes`
+
+Optional query parameters: `state`, `q`, `govt_type`, `category`, `employment`, `gender`,
+`max_income`. Blank and unlisted parameters are not forwarded. URL-encode values
+(`category=Women%20%26%20Child`). No pagination parameters are forwarded.
+
+`200 OK` → `{ "total": …, "schemes": [ … ] }`. Each scheme has `id`, `scheme_name`, `state`, `title`,
+`url`, `verified_on` (may be `null`), `benefit`, `summary`, `govt_type`, `category`, `employment`.
+
+#### `GET /api/schemes/{id}`
+
+Use the `id` from the list exactly as received. `200 OK` → the RAG detail object (for example
+`sections`, `full_text`). Its exact structure is defined by the RAG service's documentation.
+An unknown id currently gives `502 RAG_SERVICE_ERROR`, like other upstream errors.
+
+#### `POST /api/recommend`
+
+The body must be a JSON object and is forwarded unchanged:
+
+```json
+{ "state": "Madhya Pradesh", "gender": "Female", "age": 28, "annual_income": 150000,
+  "category": "OBC", "marital_status": "Married", "disability": false,
+  "occupation": "Farmer", "widow": false }
+```
+
+The RAG service validates the values (a rejected body gives `502 RAG_SERVICE_ERROR`). `200 OK` → the
+RAG result, including `why` and `match`. Show these as **possible matches**, not as final eligibility.
 
 ---
 
@@ -344,7 +388,7 @@ The spelling `scheme_name` is accepted too, so you can post a source card's fiel
 | Field | Required | Rules |
 |---|---|---|
 | `schemeName` | yes | ≤ 255 characters |
-| `state` | no | one of the six states |
+| `state` | no | one of the ten states |
 | `title` | no | ≤ 500 characters |
 | `url` | no | must start with `http://` or `https://`; ≤ 2048 characters |
 | `snippet` | no | ≤ 5000 characters |
@@ -381,7 +425,7 @@ Optional query: `limit` (default 100, max 200). Newest first. Returns an array o
 1. Send `Authorization: Bearer <access_token>` on every call except `/api/test`.
 2. Remember `conversationId` from the first `/api/chat` reply and send it with follow-up questions.
    Do not resend the history yourself.
-3. Send `state` only when the user picked one of the six; otherwise omit it.
+3. Send `state` only when the user picked one of the ten; otherwise omit it.
 4. Send `language` as lowercase `auto|en|hi|mr|gu`; send `mr` explicitly for Marathi.
 5. Render `[n]` citations from `sources[].id`; show `sources[].state` next to each source.
 6. Treat `grounded: false` as "no verified information", not as an answer to trust.
