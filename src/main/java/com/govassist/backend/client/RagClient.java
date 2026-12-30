@@ -3,6 +3,7 @@ package com.govassist.backend.client;
 
 import com.govassist.backend.dto.RagChatRequest;
 import com.govassist.backend.dto.RagChatResponse;
+import com.govassist.backend.dto.RagFiltersResponse;
 import com.govassist.backend.dto.RagSearchRequest;
 import com.govassist.backend.dto.RagSearchResponse;
 import com.govassist.backend.dto.RagSource;
@@ -32,7 +33,8 @@ import java.util.function.Supplier;
 @Component
 public class RagClient {
 
-    private static final Logger log = LoggerFactory.getLogger(RagClient.class);
+    private static final Logger log =
+            LoggerFactory.getLogger(RagClient.class);
 
     private static final String API_KEY_HEADER = "X-API-Key";
 
@@ -58,12 +60,14 @@ public class RagClient {
 
         requireApiKey();
 
-        RagChatResponse response = execute("chat", () -> restClient.post()
-                .uri("/v1/chat")
-                .header(API_KEY_HEADER, apiKey)
-                .body(request)
-                .retrieve()
-                .body(RagChatResponse.class));
+        RagChatResponse response = execute("chat", () ->
+                restClient.post()
+                        .uri("/v1/chat")
+                        .header(API_KEY_HEADER, apiKey)
+                        .body(request)
+                        .retrieve()
+                        .body(RagChatResponse.class)
+        );
 
         if (response == null || response.getAnswer() == null) {
             throw new RagServiceBadGatewayException(
@@ -84,12 +88,14 @@ public class RagClient {
 
         requireApiKey();
 
-        List<RagSource> sources = execute("search", () -> restClient.post()
-                .uri("/v1/search")
-                .header(API_KEY_HEADER, apiKey)
-                .body(request)
-                .retrieve()
-                .body(new ParameterizedTypeReference<List<RagSource>>() {}));
+        List<RagSource> sources = execute("search", () ->
+                restClient.post()
+                        .uri("/v1/search")
+                        .header(API_KEY_HEADER, apiKey)
+                        .body(request)
+                        .retrieve()
+                        .body(new ParameterizedTypeReference<List<RagSource>>() {})
+        );
 
         if (sources == null) {
             throw new RagServiceBadGatewayException(
@@ -100,6 +106,31 @@ public class RagClient {
 
         RagSearchResponse response = new RagSearchResponse();
         response.setSources(sources);
+
+        return response;
+    }
+
+    /**
+     * Calls GET /v1/filters to retrieve dropdown filter options.
+     */
+    public RagFiltersResponse getFilters() {
+
+        requireApiKey();
+
+        RagFiltersResponse response = execute("filters", () ->
+                restClient.get()
+                        .uri("/v1/filters")
+                        .header(API_KEY_HEADER, apiKey)
+                        .retrieve()
+                        .body(RagFiltersResponse.class)
+        );
+
+        if (response == null) {
+            throw new RagServiceBadGatewayException(
+                    "RAG service returned an invalid filters response.",
+                    null
+            );
+        }
 
         return response;
     }
@@ -126,8 +157,11 @@ public class RagClient {
 
         } catch (ResourceAccessException ex) {
 
-            log.warn("RAG {} call failed: service unreachable or timed out ({})",
-                    operation, ex.getClass().getSimpleName());
+            log.warn(
+                    "RAG {} call failed: service unreachable or timed out ({})",
+                    operation,
+                    ex.getClass().getSimpleName()
+            );
 
             throw new RagServiceUnavailableException(
                     "RAG service is currently unreachable or timed out. Please try again later.",
@@ -140,10 +174,14 @@ public class RagClient {
 
             log.warn("RAG {} call failed with HTTP {}", operation, status);
 
-            log.debug("RAG {} error body: {}", operation,
+            log.debug(
+                    "RAG {} error body: {}",
+                    operation,
                     TextUtils.truncate(
-                            ex.getResponseBodyAsString(StandardCharsets.UTF_8), 500
-                    ));
+                            ex.getResponseBodyAsString(StandardCharsets.UTF_8),
+                            500
+                    )
+            );
 
             if (status == 503 || status == 429) {
 
@@ -160,8 +198,11 @@ public class RagClient {
 
         } catch (RestClientException ex) {
 
-            log.warn("RAG {} call failed: could not process the response ({})",
-                    operation, ex.getClass().getSimpleName());
+            log.warn(
+                    "RAG {} call failed: could not process the response ({})",
+                    operation,
+                    ex.getClass().getSimpleName()
+            );
 
             throw new RagServiceBadGatewayException(
                     "Unable to process the response from the RAG service.",
